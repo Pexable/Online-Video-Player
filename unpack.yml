@@ -1,0 +1,31 @@
+name: Unpack ZIP
+on:
+  push:
+    branches: [main]
+    paths: ['*.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip and commit
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then echo "Keep exactly one .zip in the repo root"; exit 1; fi
+          # GITHUB_TOKEN cannot push workflow files, so .github is skipped
+          unzip -o "${zips[0]}" -x '.github/*'
+          rm "${zips[0]}"
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add -A
+          git commit -m "Unpack project"
+          git push
+      - name: Start APK build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "$GITHUB_REF_NAME"
